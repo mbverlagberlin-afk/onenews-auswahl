@@ -16,6 +16,7 @@ function onna_default_feeds() {
 	return array(
 		'tagesschau.de|https://www.tagesschau.de/index~rss2.xml',
 		'rbb24|https://www.rbb24.de/aktuell/index.xml/feed=rss.xml',
+		'ZDFheute|https://www.zdfheute.de/rss/zdf/nachrichten',
 	);
 }
 
