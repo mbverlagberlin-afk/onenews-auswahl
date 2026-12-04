@@ -46,32 +46,47 @@ function onna_clean( $s, $max = 320 ) {
 
 function onna_fetch() {
 	include_once ABSPATH . WPINC . '/feed.php';
-	$items = array();
+	$old    = (array) get_option( ONNA_OPT_ITEMS, array() );
+	$items  = array();
+	$status = array();
 	foreach ( onna_get_feeds() as $f ) {
 		$feed = fetch_feed( $f[1] );
-		if ( is_wp_error( $feed ) ) { continue; }
-		foreach ( $feed->get_items( 0, 25 ) as $it ) {
-			$link = esc_url_raw( $it->get_permalink() );
-			if ( ! $link ) { continue; }
-			$ts = $it->get_date( 'U' );
-			$items[] = array(
-				'id'     => md5( $link ),
-				'title'  => onna_clean( $it->get_title(), 200 ),
-				'text'   => onna_clean( $it->get_description(), 320 ),
-				'link'   => $link,
-				'source' => $f[0],
-				'ts'     => $ts ? (int) $ts : time(),
-			);
+		$got  = array();
+		if ( is_wp_error( $feed ) ) {
+			$status[ $f[0] ] = 'Fehler: ' . $feed->get_error_message();
+		} else {
+			foreach ( $feed->get_items( 0, 25 ) as $it ) {
+				$link = esc_url_raw( $it->get_permalink() );
+				if ( ! $link ) { continue; }
+				$ts    = $it->get_date( 'U' );
+				$got[] = array(
+					'id'     => md5( $link ),
+					'title'  => onna_clean( $it->get_title(), 200 ),
+					'text'   => onna_clean( $it->get_description(), 320 ),
+					'link'   => $link,
+					'source' => $f[0],
+					'ts'     => $ts ? (int) $ts : time(),
+				);
+			}
+			$status[ $f[0] ] = count( $got ) ? 'OK (' . count( $got ) . ' Meldungen)' : 'Keine Meldungen im Feed';
 		}
+		if ( ! $got ) {
+			// Bei Fehler die bisherigen Meldungen dieser Quelle behalten.
+			foreach ( $old as $o ) { if ( $o['source'] === $f[0] ) { $got[] = $o; } }
+		}
+		$items = array_merge( $items, $got );
 	}
 	usort( $items, function ( $a, $b ) { return $b['ts'] <=> $a['ts']; } );
-	$items = array_slice( $items, 0, 80 );
+	$items = array_slice( $items, 0, 120 );
 	if ( $items ) {
 		update_option( ONNA_OPT_ITEMS, $items, false );
 	}
+	update_option( 'onna_status', $status, false );
 	update_option( ONNA_OPT_TIME, time(), false );
 	return count( $items );
 }
+
+add_filter( 'wp_feed_cache_transient_lifetime', function () { return 300; } );
 
 add_action( 'onna_cron', 'onna_fetch' );
 register_activation_hook( __FILE__, function () {
@@ -145,6 +160,13 @@ function onna_page() {
 	if ( $msg ) { echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $msg ) . '</p></div>'; }
 	echo '<p>Aktuelle Nachrichten aus den eingestellten Quellen (automatisch geladen, Stand: ' . esc_html( wp_date( 'd.m.Y H:i', $last ) ) . '). Meldungen anhaken und veröffentlichen – sie erscheinen sofort in OneNews.</p>';
 
+	$st = (array) get_option( 'onna_status', array() );
+	if ( $st ) {
+		echo '<p><strong>Quellen:</strong> ';
+		$parts = array();
+		foreach ( $st as $n => $v ) { $parts[] = esc_html( $n ) . ': ' . esc_html( $v ); }
+		echo implode( ' &nbsp;|&nbsp; ', $parts ) . '</p>';
+	}
 	echo '<form method="post">';
 	wp_nonce_field( 'onna_do' );
 	echo '<p><button class="button" name="onna_action" value="refresh">Jetzt aktualisieren</button> ';
