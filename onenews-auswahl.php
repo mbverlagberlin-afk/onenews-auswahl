@@ -30,6 +30,10 @@ function onna_get_feeds() {
 		$p = explode( '|', $l, 2 );
 		if ( count( $p ) === 2 && preg_match( '#^https?://#i', trim( $p[1] ) ) ) {
 			$out[] = array( trim( $p[0] ), trim( $p[1] ) );
+		} elseif ( count( $p ) === 1 && preg_match( '#^https?://#i', $l ) ) {
+			// Nur Adresse ohne Namen: Name aus der Domain bilden.
+			$host  = wp_parse_url( $l, PHP_URL_HOST );
+			$out[] = array( $host ? preg_replace( '#^www\.#', '', $host ) : $l, $l );
 		}
 	}
 	return $out;
