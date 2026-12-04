@@ -199,3 +199,21 @@ add_filter( 'rest_post_dispatch', function ( $result, $server, $request ) {
 	$result->set_data( $data );
 	return $result;
 }, 10, 3 );
+
+/* Automatisches Ausblenden: per Auswahl veröffentlichte Meldungen werden nach 48 Stunden auf "Entwurf" gesetzt (nicht gelöscht). */
+define( 'ONNA_HIDE_HOURS', 48 );
+function onna_hide_old() {
+	$q = new WP_Query( array(
+		'post_type'      => ONNA_CPT,
+		'post_status'    => 'publish',
+		'posts_per_page' => 50,
+		'fields'         => 'ids',
+		'no_found_rows'  => true,
+		'meta_key'       => '_onna_hash',
+		'date_query'     => array( array( 'before' => ONNA_HIDE_HOURS . ' hours ago' ) ),
+	) );
+	foreach ( $q->posts as $pid ) {
+		wp_update_post( array( 'ID' => $pid, 'post_status' => 'draft' ) );
+	}
+}
+add_action( 'onna_cron', 'onna_hide_old' );
