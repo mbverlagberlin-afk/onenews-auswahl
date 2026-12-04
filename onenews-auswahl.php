@@ -173,3 +173,29 @@ function onna_page() {
 	}
 	echo '<p style="color:#666">Hinweis: Es werden nur Überschrift und der kurze Anreißer der Quelle übernommen, mit Link zur Quelle. Den Text kannst du danach im Beitrag selbst umschreiben.</p></div>';
 }
+
+/* Automatische Ticker-Meldungen: neueste Schlagzeilen aus den Quellen werden dem Live-Ticker beigemischt. */
+add_filter( 'rest_post_dispatch', function ( $result, $server, $request ) {
+	if ( $request->get_route() !== '/onenews/v1/live' || ! ( $result instanceof WP_REST_Response ) ) { return $result; }
+	$data = $result->get_data();
+	if ( ! is_array( $data ) || ! isset( $data['ticker'] ) || ! is_array( $data['ticker'] ) ) { return $result; }
+	$seen  = array();
+	$merge = array();
+	foreach ( $data['ticker'] as $t ) {
+		if ( isset( $t['x'] ) ) { $seen[ mb_strtolower( $t['x'] ) ] = true; }
+		$merge[] = $t;
+	}
+	$n = 0;
+	foreach ( (array) get_option( ONNA_OPT_ITEMS, array() ) as $it ) {
+		if ( $n >= 15 ) { break; }
+		$k = mb_strtolower( $it['title'] );
+		if ( isset( $seen[ $k ] ) || preg_match( '/^tagesschau( in .*)?$/iu', $it['title'] ) || mb_strlen( $it['title'] ) < 12 ) { continue; }
+		$seen[ $k ] = true;
+		$merge[] = array( 't' => (int) $it['ts'], 'x' => $it['title'] );
+		$n++;
+	}
+	usort( $merge, function ( $a, $b ) { return $b['t'] <=> $a['t']; } );
+	$data['ticker'] = array_slice( $merge, 0, 25 );
+	$result->set_data( $data );
+	return $result;
+}, 10, 3 );
