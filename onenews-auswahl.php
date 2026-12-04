@@ -200,7 +200,7 @@ add_filter( 'rest_post_dispatch', function ( $result, $server, $request ) {
 	return $result;
 }, 10, 3 );
 
-/* Automatisches Ausblenden: per Auswahl veröffentlichte Meldungen werden nach 48 Stunden auf "Entwurf" gesetzt (nicht gelöscht). */
+/* Automatisches Ausblenden: per Auswahl veröffentlichte Meldungen werden nach 48 Stunden in den Papierkorb gelegt (WordPress leert ihn nach 30 Tagen von selbst). */
 define( 'ONNA_HIDE_HOURS', 48 );
 function onna_hide_old() {
 	$q = new WP_Query( array(
@@ -213,7 +213,7 @@ function onna_hide_old() {
 		'date_query'     => array( array( 'before' => ONNA_HIDE_HOURS . ' hours ago' ) ),
 	) );
 	foreach ( $q->posts as $pid ) {
-		wp_update_post( array( 'ID' => $pid, 'post_status' => 'draft' ) );
+		wp_trash_post( $pid );
 	}
 }
 add_action( 'onna_cron', 'onna_hide_old' );
