@@ -200,8 +200,8 @@ add_filter( 'rest_post_dispatch', function ( $result, $server, $request ) {
 	return $result;
 }, 10, 3 );
 
-/* Automatisches Ausblenden: per Auswahl veröffentlichte Meldungen werden nach 48 Stunden in den Papierkorb gelegt (WordPress leert ihn nach 30 Tagen von selbst). */
-define( 'ONNA_HIDE_HOURS', 48 );
+/* Automatisches Ausblenden: per Auswahl veröffentlichte Meldungen werden nach 12 Stunden in den Papierkorb gelegt (WordPress leert ihn nach 30 Tagen von selbst). */
+define( 'ONNA_HIDE_HOURS', 12 );
 function onna_hide_old() {
 	$q = new WP_Query( array(
 		'post_type'      => ONNA_CPT,
